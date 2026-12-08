@@ -182,6 +182,12 @@
                returns, so edit access is an explicit grant. Server
                defaults False too. #}
             <label><input type="checkbox" id="new-pa-captable-edit">Investor Cap Table (Edit)</label>
+            {# Checked by default — the Excel/PDF buttons should be there on
+               whatever pages a user can already see. This is the one grant
+               that is not a page of its own: it gates the export buttons on
+               every page, so unchecking it leaves the dashboards visible and
+               takes the downloads away. #}
+            <label><input type="checkbox" id="new-pa-reports" checked>Report Exports (Excel / PDF)</label>
           </div>
           <button class="btn-add-user" onclick="addUser()">Add User</button>
         </div>
@@ -210,7 +216,18 @@ const PAGE_LABELS = {
   unit_economics:    'Unit Economics',
   partners_cf:       'Partners Cash Flow',
   acquisitions:      'Acquisitions GIS',
+  // Not a page: gates the Excel/PDF buttons on every page that has them, and
+  // the export routes behind them. Absent means granted, so a user whose row
+  // predates this entry reads as checked.
+  reports:           'Report Exports (Excel / PDF)',
 };
+
+// Keys the server treats as granted when the record doesn't carry them, so the
+// box has to read checked rather than empty. Everything else is opt-in.
+const PAGE_DEFAULT_ON = new Set(['reports']);
+function granted(pa, k) {
+  return pa[k] === undefined ? PAGE_DEFAULT_ON.has(k) : !!pa[k];
+}
 
 async function refreshUserList() {
   const res = await fetch('/api/admin/users');
@@ -223,7 +240,7 @@ async function refreshUserList() {
     : users.map(u => {
       const pa = u.page_access || {mpc_underwriting:true, returns:true, loans:true, operations:true, macro:true, sales:true};
       const checks = Object.entries(PAGE_LABELS).map(([k,label]) =>
-        `<label><input type="checkbox" ${pa[k] ? 'checked' : ''} ${u.is_admin ? 'disabled' : ''}
+        `<label><input type="checkbox" ${granted(pa, k) ? 'checked' : ''} ${u.is_admin ? 'disabled' : ''}
           onchange="toggleAccess(${u.id},'${k}',this.checked)">${label}</label>`
       ).join('');
       const optInBadge = u.report_opt_in
@@ -309,6 +326,7 @@ async function addUser() {
     financials:        document.getElementById('new-pa-financials').checked,
     budget:            document.getElementById('new-pa-budget').checked,
     captable_edit:     document.getElementById('new-pa-captable-edit').checked,
+    reports:           document.getElementById('new-pa-reports').checked,
   };
   const email = document.getElementById('new-email').value.trim();
   if (!username || !password) { alert('Username and password required'); return; }

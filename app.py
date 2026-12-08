@@ -8009,12 +8009,22 @@ def set_user_admin(uid):
 @login_required
 @admin_required
 def update_page_access(uid):
+    """Merge the incoming grants into the user's page_access.
+
+    Merge rather than replace: a caller only sends the keys its own form knows
+    about, and the wholesale write this replaces silently dropped every other
+    one. `reports` went that way — it gates the export buttons but had no
+    checkbox, so editing any other grant erased it from the record. Keys the
+    body does not mention keep whatever they already had.
+    """
     data = request.json or {}
-    page_access = data.get("page_access", {})
+    incoming = data.get("page_access")
+    if not isinstance(incoming, dict):
+        return jsonify({"error": "page_access must be an object"}), 400
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("UPDATE users SET page_access = %s WHERE id = %s",
-                (json.dumps(page_access), uid))
+    cur.execute("UPDATE users SET page_access = COALESCE(page_access, '{}'::jsonb) || %s::jsonb "
+                "WHERE id = %s", (json.dumps(incoming), uid))
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True})
 
