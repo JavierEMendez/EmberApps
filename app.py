@@ -4257,16 +4257,20 @@ def _gen_bva_template_xlsx(blocks: list, finance: dict = None) -> bytes:
             rws.cell(r, 1, "ACTUAL — Bond proceeds collected (Launch bonds excluded)").font = F(True, ACCENT, 11)
             r += 1
             for b in fin["bonds"]:
-                rws.cell(r, 1, "%s · %s" % (b["series"], b["source"])).border = border
-                cc = rws.cell(r, 3); money(cc, int(b["amount"])); cc.border = border
+                rws.cell(r, 1, "%s · %s" % (b.get("series", ""), b.get("source", ""))).border = border
+                cc = rws.cell(r, 3); money(cc, int(b.get("amount") or 0)); cc.border = border
                 r += 1
         if fin.get("mudBudgetYears"):
             r += 1
             rws.cell(r, 1, "BUDGET #1 — MUD + WCID bond revenue by year").font = F(True, ACCENT, 11)
             r += 1
             for y in fin["mudBudgetYears"]:
-                rws.cell(r, 1, y["year"]).border = border
-                cc = rws.cell(r, 2); money(cc, int(y["amount"])); cc.border = border
+                rws.cell(r, 1, y.get("year", "")).border = border
+                # These rows carry mud/wcid, never a combined "amount" - reading one
+                # took the whole export down with a KeyError. The heading says
+                # MUD + WCID, so that is what the budget column shows.
+                amt = int(y.get("mud") or 0) + int(y.get("wcid") or 0)
+                cc = rws.cell(r, 2); money(cc, amt); cc.border = border
                 r += 1
         rws.column_dimensions["A"].width = 34
         for col in ("B", "C", "D", "E", "F", "G", "H", "I"):
